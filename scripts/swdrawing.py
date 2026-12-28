@@ -950,11 +950,17 @@ def build_part_drawing(sw, template, info, pdf_path, model=None, close_model=Tru
                     right.sort(key=lambda t: -_len(t, vax))
                     _dim(drawing, sel_data, (left[0][0], right[0][0]),
                          PROFILE_C[0], py1 - 0.010, profile, expected=(h2 - h1))
-                if h_edges and thickness_mm:
+                if thickness_mm is None:
+                    print("    предупреждение: толщина не определена — размер толщины на профиле не проставлен")
+                elif h_edges:
                     pair = _thickness_pair(h_edges, hax, vax, h2 - h1, thickness_mm)
                     if pair:
                         _dim(drawing, sel_data, pair, PROFILE_C[0], py2 + 0.010,
                              profile, expected=thickness_mm / 1000.0)
+                    else:
+                        print("    предупреждение: на профиле не найдена пара рёбер для размера толщины")
+                else:
+                    print("    предупреждение: на профиле нет рёбер для размера толщины")
 
         if edge is not None:
             segments = _segments(edge)
@@ -971,6 +977,8 @@ def build_part_drawing(sw, template, info, pdf_path, model=None, close_model=Tru
                          FRONT_C[0] + (h2 - h1) * scale / 2.0 + 0.008,
                          FRONT_C[1] + (v2 - v1) * scale / 2.0 + 0.009, edge,
                          expected=thickness_mm / 1000.0)
+                else:
+                    print("    предупреждение: на виде с торца не удалось поставить размер толщины")
 
         _rebuild(drawing)
         call(drawing.GraphicsRedraw2)
