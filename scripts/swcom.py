@@ -126,13 +126,23 @@ class SolidWorks:
                     return
                 break
         else:
-            owned = True
+            # уже закрыта или открыта пользователем — не трогаем
+            return
         if model is None:
             return
-        title = call(model.GetTitle)
+        try:
+            title = call(model.GetTitle)
+        except Exception:
+            # COM-объект документа протух (SolidWorks уже закрыл его)
+            return
+        if not title:
+            return
         if save:
             self.app.SaveDoc2(title, 0)
-        self.app.CloseDoc(title)
+        try:
+            self.app.CloseDoc(title)
+        except Exception:
+            pass
 
     def close_all(self):
         for model, owned in list(self._owned):
