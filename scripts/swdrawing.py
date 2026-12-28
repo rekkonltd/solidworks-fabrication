@@ -953,13 +953,19 @@ def build_part_drawing(sw, template, info, pdf_path, model=None, close_model=Tru
                 if thickness_mm is None:
                     print("    предупреждение: толщина не определена — размер толщины на профиле не проставлен")
                 elif h_edges:
-                    pair = _thickness_pair(h_edges, hax, vax, h2 - h1, thickness_mm)
+                    pair = _thickness_pair(h_edges, hax, vax, thickness_mm)
                     if pair:
                         _dim(drawing, sel_data, pair, PROFILE_C[0], py2 + 0.010,
                              profile, expected=thickness_mm / 1000.0)
                     else:
-                        print("    предупреждение: на профиле не найдена пара рёбер для размера толщины")
+                        _profile_thickness_edge(
+                            drawing, sel_data, profile, segments, hax, vax,
+                            thickness_mm, scale, h2 - h1, py2)
+                        _debug_edges("profile", h_edges, hax, vax, thickness_mm)
                 else:
+                    _profile_thickness_edge(
+                        drawing, sel_data, profile, segments, hax, vax,
+                        thickness_mm, scale, h2 - h1, py2)
                     print("    предупреждение: на профиле нет рёбер для размера толщины")
 
         if edge is not None:
@@ -971,14 +977,21 @@ def build_part_drawing(sw, template, info, pdf_path, model=None, close_model=Tru
                 h_edges = [t for t in segments if _len(t, vax) < 1e-6]
                 pair = None
                 if h_edges and thickness_mm:
-                    pair = _thickness_pair(h_edges, hax, vax, h2 - h1, thickness_mm)
+                    pair = _thickness_pair(h_edges, hax, vax, thickness_mm)
                 if pair:
                     _dim(drawing, sel_data, pair,
                          FRONT_C[0] + (h2 - h1) * scale / 2.0 + 0.008,
                          FRONT_C[1] + (v2 - v1) * scale / 2.0 + 0.009, edge,
                          expected=thickness_mm / 1000.0)
+                elif thickness_mm:
+                    placed = _edge_thickness_dim(
+                        drawing, sel_data, edge, segments, hax, vax,
+                        thickness_mm, scale, h2 - h1, v2 - v1)
+                    if not placed:
+                        print("    предупреждение: на виде с торца не удалось поставить размер толщины")
+                        _debug_edges("edge", segments, hax, vax, thickness_mm)
                 else:
-                    print("    предупреждение: на виде с торца не удалось поставить размер толщины")
+                    print("    предупреждение: на виде с торца толщина не определена")
 
         _rebuild(drawing)
         call(drawing.GraphicsRedraw2)
@@ -1014,23 +1027,102 @@ def build_part_drawing(sw, template, info, pdf_path, model=None, close_model=Tru
             sw.close(model)
 
 
-def _thickness_pair(h_edges, hax, vax, width, thickness_mm):
-    """Пара параллельных ребер, расстояние между которыми равно толщине."""
+def _debug_edges(label, segments, hax, vax, thickness_mm):
+    if not os.environ.get("SWFAB_DEBUG_THICKNESS"):
+        return
+    print("    DEBUG %s: hax=%s vax=%s thickness=%.3f segments=%d"
+          % (label, hax, vax, thickness_mm or 0.0, len(segments)))
+    for _, a, b in segments:
+        print("      a=(%.5f,%.5f,%.5f) b=(%.5f,%.5f,%.5f) dh=%.5f dv=%.5f"
+              % (a[0], a[1], a[2], b[0], b[1], b[2],
+                 _len((None, a, b), hax), _len((None, a, b), vax)))
+
+
+def _thickness_dim_single(drawing, sel_data, view, entity, vertical,
+                          thickness_mm, placement):
+    x, y = placement(vertical)
+    display = _dim(drawing, sel_data, (entity,), x, y, view,
+                   expected=thickness_mm / 1000.0)
+    return display is not None
+
+
+def _profile_thickness_edge(drawing, sel_data, view, segments, hax, vax,
+                            thickness_mm, scale, width_m, py2):
+    found = _thickness_edge(segments, hax, vax, thickness_mm / 1000.0)
+    if not found:
+        return False
+
+    def placement(vertical):
+        if vertical:
+            return PROFILE_C[0] + width_m * scale / 2.0 + 0.008, PROFILE_C[1]
+        return PROFILE_C[0], py2 + 0.010
+
+    return _thickness_dim_single(drawing, sel_data, view, found[0], found[1],
+                                 thickness_mm, placement)
+
+
+def _edge_thickness_dim(drawing, sel_data, view, segments, hax, vax,
+                        thickness_mm, scale, width_m, height_m):
+    found = _thickness_edge(segments, hax, vax, thickness_mm / 1000.0)
+    if not found:
+        return False
+
+    def placement(vertical):
+        if vertical:
+            return (FRONT_C[0] + width_m * scale / 2.0 + 0.008,
+                    FRONT_C[1] + height_m * scale / 2.0 + 0.009)
+        return FRONT_C[0] + width_m * scale / 2.0 + 0.012, FRONT_C[1]
+
+    return _thickness_dim_single(drawing, sel_data, view, found[0], found[1],
+                                 thickness_mm, placement)
+
+
+def _thickness_pair(h_edges, hax, vax, thickness_mm):
+    """Пара параллельных ребер, расстояние между ними равно толщине.
+
+    Ребра контура могут быть разбиты вершинами на несколько отрезков,
+    поэтому перекрытие оценивается относительно более короткого ребра,
+    а не от всей ширины вида.
+    """
     ordered = sorted(h_edges, key=lambda t: t[1][vax])
     best = None
     for index, first in enumerate(ordered):
+        span1 = sorted((first[1][hax], first[2][hax]))
         for second in ordered[index + 1:]:
             gap = abs(first[1][vax] - second[1][vax]) * 1000.0
             if not (thickness_mm * 0.6 < gap < thickness_mm * 1.6):
                 continue
-            span1 = sorted((first[1][hax], first[2][hax]))
             span2 = sorted((second[1][hax], second[2][hax]))
             overlap = min(span1[1], span2[1]) - max(span1[0], span2[0])
-            if overlap < max(0.004, 0.4 * width):
+            shortest = min(span1[1] - span1[0], span2[1] - span2[0])
+            if overlap < max(0.002, 0.5 * shortest):
                 continue
             top = max(first[1][vax], second[1][vax])
-            if best is None or top > best[0]:
-                best = (top, first[0], second[0])
+            if (best is None or top > best[0] + 1e-9
+                    or (abs(top - best[0]) <= 1e-9 and overlap > best[1])):
+                best = (top, overlap, first[0], second[0])
+    return (best[2], best[3]) if best else None
+
+
+def _thickness_edge(segments, hax, vax, thickness_m):
+    """Ребро-срез толщины: длина вдоль одной оси вида ≈ толщине, вдоль другой 0.
+
+    Возвращает (ребро, vertical) для самого верхнего подходящего ребра.
+    """
+    best = None
+    for item in segments:
+        entity, a, b = item
+        dh, dv = _len(item, hax), _len(item, vax)
+        if dv < 1e-6:
+            length, vertical, level = dh, False, a[vax]
+        elif dh < 1e-6:
+            length, vertical, level = dv, True, a[hax]
+        else:
+            continue
+        if not (thickness_m * 0.6 < length < thickness_m * 1.6):
+            continue
+        if best is None or level > best[0]:
+            best = (level, entity, vertical)
     return (best[1], best[2]) if best else None
 
 
