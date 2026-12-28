@@ -3,6 +3,8 @@
 Qoder-скилл для SolidWorks: чертежи A4 для гибки (развёртка + согнутый вид),
 сборочный чертёж с разнесённым видом и DXF для лазерной резки из папки заказа.
 
+GitHub: https://github.com/rekkonltd/solidworks-fabrication (публичный)
+
 Здесь — **репозиторий-источник**. Боевая копия, которую видит Qoder,
 лежит в `C:\Users\user\.qoder\skills\solidworks-fabrication\` и обновляется
 только через `deploy.cmd`.
