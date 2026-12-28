@@ -13,8 +13,8 @@ GitHub: https://github.com/rekkonltd/solidworks-fabrication (публичный)
 
 ```
 SKILL.md       описание скилла для агента (что делает, запуск, что проверять)
-run.cmd        запуск swfab.py для боевой копии
-scripts/       swcom.py, swmodel.py, swfab.py, swdrawing.py, swdxf.py
+run.cmd        запуск swfab.py; run.cmd --selftest — смоук-тест
+scripts/       swcom.py, swmodel.py, swfab.py, swdrawing.py, swdxf.py, selftest.py
 tests/         эталоны и тестовые материалы (probe_bend.pdf), план проверок
 docs/          заметки по API и отладке (NOTES.md)
 deploy.cmd     выкладка репо -> ~\.qoder\skills\solidworks-fabrication
@@ -24,7 +24,10 @@ sync.cmd       синхронизация с GitHub (pull --rebase + push)
 ## Рабочий цикл
 
 1. Правим **только здесь**, не в `~\.qoder\skills\...`.
-2. Проверяем на копии тестового заказа (не на рабочих CAD-файлах).
+2. Проверяем: `run.cmd --selftest --offline` (быстрый, без SolidWorks),
+   затем `run.cmd --selftest "путь\к\копии\пробного\заказа"` при запущенном
+   SolidWorks — полный E2E-выпуск на временной копии (рабочие CAD-файлы
+   не трогаем).
 3. `deploy.cmd` — зеркалит репо в боевую папку (`tests/`, `docs/`, `.git`
    и `__pycache__` не копируются, лишнее в боевой папке удаляется).
 4. Коммит и пуш:

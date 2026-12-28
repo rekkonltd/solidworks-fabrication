@@ -1,6 +1,6 @@
 ---
 name: solidworks-fabrication
-description: "SolidWorks: чертежи A4 для гибки (развертка + согнутый вид), сборочный чертеж с разнесенным видом и DXF для лазерной резки (один слой CUT, только контур) из папки заказа. Use when the user asks to сделать чертежи, развертки, чертеж гибки, сборочный или взрыв-чертеж, DXF для лазерной порезки по папке с SLDPRT/SLDASM, or mentions SolidWorks fabrication drawings and laser cutting files."
+description: "Use when the user asks to сделать выпуск по папке заказа SolidWorks (SLDPRT/SLDASM): чертежи A4 для гибки (развёртка/развертка + согнутый вид), сборочный чертёж с разнесённым (взрыв-) видом и DXF для лазерной резки/раскроя; триггеры: «чертежи гибки», «развертка», «развёртка», «листовой металл», «согнутый вид», «сборочный чертеж», «взрыв-чертеж», «разнесённый вид», «DXF для лазерной порезки», «папка заказа»; or mentions SolidWorks fabrication drawings, flat pattern, bend drawing, exploded assembly drawing, laser cutting DXF."
 ---
 
 # SolidWorks: чертежи и DXF для производства
@@ -67,6 +67,20 @@ python "C:\Users\user\.qoder\skills\solidworks-fabrication\scripts\swfab.py" "C:
 Перед запуском SolidWorks должен быть установлен. Скрипт сам находит шаблон
 `SappFire 25-2.DRWDOT` в `C:\ProgramData\SOLIDWORKS\...\templates`; если шаблон
 лежит в другом месте, передайте `--template`.
+
+## Самопроверка
+
+Смоук-тест после правок скриптов (SolidWorks должен быть запущен):
+
+| Команда | Что проверяет |
+| --- | --- |
+| `run.cmd --selftest --offline` | модули, компиляция скриптов, правила имён, шаблон A4, очистка DXF на синтетическом файле — без SolidWorks |
+| `run.cmd --selftest` | то же + подключение к запущенному SolidWorks |
+| `run.cmd --selftest "C:\путь\к\пробе"` | то же + полный выпуск на временной копии папки заказа |
+
+Копия заказа создаётся во временной папке, исходные файлы не изменяются;
+временная папка удаляется (`--keep` — оставить для разбора). Код выхода 0 —
+ошибок (FAIL) нет, 1 — есть.
 
 ## Требования
 
