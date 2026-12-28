@@ -272,7 +272,12 @@ def check_e2e(order_folder, template, keep):
             visible=True,
             only=None,
         )
-        _expect(rc == 0, "swfab.run завершился с ошибками (код %s), см. вывод выше" % rc)
+        _expect(
+            rc == 0,
+            "swfab.run завершился с ошибками (код %s), см. вывод выше; "
+            "если у деталей нет листового металла/развёртки (SheetMetal, FlatPattern), "
+            "это неподходящий пробный заказ, а не ошибка скилла" % rc,
+        )
 
         produced = []
         for root, dirs, files in os.walk(out_root):
